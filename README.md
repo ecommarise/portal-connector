@@ -128,7 +128,7 @@ npm run smoke
 
 Runs the whole flow — discovery, registration, authorize, consent, callback, token, refresh
 rotation, `tools/list`, `tools/call` — against a stub portal on localhost. No database, no
-migration, no browser. 28 checks, including the ones that matter most: an unregistered
+migration, no browser. Among the checks that matter most: an unregistered
 `redirect_uri` is refused in place rather than redirected to, PKCE `plain` is rejected, a wrong
 verifier fails, codes cannot be replayed, and refresh tokens rotate.
 
@@ -139,8 +139,8 @@ and that enrolment stays the only route on the internal API not behind the servi
 
 ## The tools
 
-Ten, matching build spec §04. Each is a thin mapping onto a portal endpoint; none of them decides
-anything.
+Twelve — the ten of build spec §04, plus `list_schema` and `query_database` (see below).
+Each is a thin mapping onto a portal endpoint; none of them decides anything.
 
 | Tool | Portal endpoint |
 |---|---|
@@ -154,10 +154,33 @@ anything.
 | `submit_kb_draft` | `POST /knowledge/drafts` |
 | `read_code` | `GET /code/tree`, `GET /code/file` |
 | `read_db_views` | `GET /db-views` |
+| `list_schema` | `GET /db/schema` |
+| `query_database` | `POST /db/query` |
 
 There is no tool to confirm a task result, approve a pointer or activate a knowledge version.
 Those are human actions in the portal, and the way to keep them that way is to leave the doors
 unbuilt rather than guarded.
+
+## Reading the database directly
+
+`list_schema` and `query_database` let the connector run read-only SQL against the operational
+tables, for questions the curated tools cannot answer — how many, which ones, since when.
+
+They are gated on `connector.read_db_raw`, a permission separate from `connector.read_db_views`
+and granted to nobody by default. A curated view is one designed answer; raw SQL is every
+question at once, and a role that should have the first should not get the second for free.
+
+**What withholds a password is the database, not the code.** The connector's read-only MySQL
+user holds SELECT on the tables it may read, column by column where a table has a column it may
+not, and nothing at all on the credential, token and payroll tables. `php artisan
+connector:db-grants` in the portal writes those statements. The deny lists in
+`config/connector.php` exist so a refusal reads as a sentence instead of a driver error — they
+are the second net, never the first.
+
+**A table is not an answer**, and the tool description says so to the model at some length. Raw
+rows record no business rules: drafts look live, soft-deleted rows look present, superseded
+versions look current. So the SQL is returned with the rows and the model is told to show it,
+because the only real check on an answer from here is a person reading the query.
 
 ## Known limits
 

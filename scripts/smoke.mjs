@@ -350,7 +350,7 @@ async function main() {
 
     const list = await rpc(token, 'tools/list', {}, 3);
     const names = (list.body?.result?.tools ?? []).map((t) => t.name).sort();
-    check('all ten tools are advertised', names.length === 10, `got ${names.length}: ${names.join(', ')}`);
+    check('all twelve tools are advertised', names.length === 12, `got ${names.length}: ${names.join(', ')}`);
     const tools = list.body?.result?.tools ?? [];
     check(
       'writing tools are not advertised as read-only',
@@ -360,8 +360,8 @@ async function main() {
     check(
       'the tool names are the spec\'s',
       ['ask_knowledge', 'create_pointer', 'get_ai_pending_tasks', 'get_pointer_status',
-       'get_rule_or_variable', 'read_code', 'read_db_views', 'submit_kb_draft',
-       'submit_task_result', 'update_pointer_status'].every((n) => names.includes(n)),
+       'get_rule_or_variable', 'list_schema', 'query_database', 'read_code', 'read_db_views',
+       'submit_kb_draft', 'submit_task_result', 'update_pointer_status'].every((n) => names.includes(n)),
       names.join(', '),
     );
 
