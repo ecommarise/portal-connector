@@ -364,4 +364,68 @@ export const TOOLS: ToolDefinition[] = [
       }
     },
   },
+  {
+    name: 'list_schema',
+    readOnly: true,
+    title: 'List database tables',
+    description:
+      'List the database tables and their columns. Use this BEFORE writing any SQL, so table '
+      + 'and column names come from the schema rather than from a guess. Narrow with `like` — '
+      + 'the schema is large. What is listed is exactly what can be read: credential, token and '
+      + 'payroll tables are withheld from this connector entirely and will not appear, so their '
+      + 'absence means "not readable", not "does not exist".',
+    inputSchema: {
+      like: z
+        .string()
+        .optional()
+        .describe('Narrow to table names containing this, e.g. flag, supplier, payroll.'),
+    },
+    handler: async (args, { portal }) => {
+      try {
+        return ok(await portal.callTool('GET', '/db/schema', { query: args }));
+      } catch (error) {
+        return fail(error);
+      }
+    },
+  },
+
+  {
+    name: 'query_database',
+    readOnly: true,
+    title: 'Query the database directly',
+    description:
+      'Run one read-only SELECT against the operational tables. '
+      + 'THIS IS NOT THE TOOL TO REACH FOR FIRST. Decide what the question actually needs: '
+      + '"how does this work", "what is the process", "what should we do about X" are answered '
+      + 'by ask_knowledge; "what is the threshold/limit/target" by get_rule_or_variable; "how is '
+      + 'this implemented" by read_code. Those answers were written and reviewed by somebody. '
+      + 'Use SQL only when the question needs live rows or counts that none of them can give — '
+      + 'how many, which ones, since when — and say in your answer why the other tools could not. '
+      + 'A question often needs both: the count from here, and the meaning from ask_knowledge. '
+      + 'A TABLE IS NOT AN ANSWER. It records no business rules, so read them from the columns '
+      + 'before trusting a count: draft rows look live, soft-deleted rows look present, '
+      + 'superseded versions look current. Check for status, state, deleted_at and version '
+      + 'columns with list_schema first, filter on them, and state the assumption you made. '
+      + 'ALWAYS show the SQL you ran in your answer — it is returned to you for that purpose, and '
+      + 'it is the only way the person reading can tell a right answer from a confident wrong one. '
+      + 'Credential, token and payroll tables cannot be read and asking for them is refused; that '
+      + 'is enforced by the database itself, so do not try to work around it.',
+    inputSchema: {
+      sql: z.string().describe('One SELECT statement. No semicolons beyond a trailing one.'),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(1000)
+        .optional()
+        .describe('Row cap. Capped again by the portal, which is the authority.'),
+    },
+    handler: async (args, { portal }) => {
+      try {
+        return ok(await portal.callTool('POST', '/db/query', { body: args }));
+      } catch (error) {
+        return fail(error);
+      }
+    },
+  },
 ];
